@@ -1,0 +1,14 @@
+{
+  "$schema": "./mod.schema.json",
+  "version": "0.5.0",
+  "place": "none",
+  "title": "Touch Bar",
+  "settings": {
+    "show": "herdr",
+    "actions": "toggle",
+    "max_label": 22,
+    "show_icons": true,
+    "hide_idle": false,
+    "max_buttons": 0
+  }
+}

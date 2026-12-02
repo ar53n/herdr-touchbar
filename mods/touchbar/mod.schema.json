@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Touch Bar mod.json",
+  "description": "Настройки мода Touch Bar для Herdr.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Схема этого файла для редакторов и Mod Settings."
+    },
+    "version": {
+      "type": "string",
+      "description": "Версия мода."
+    },
+    "title": {
+      "type": "string",
+      "description": "Название мода в Herdr."
+    },
+    "place": {
+      "enum": ["left", "right", "top", "bottom", "none"],
+      "description": "Позиция мода в окне. \"none\" — только через layout."
+    },
+    "settings": {
+      "type": "object",
+      "description": "Настройки ленты Touch Bar. Неуказанные поля берут значения по умолчанию.",
+      "additionalProperties": false,
+      "properties": {
+        "show": {
+          "title": "Показ ленты",
+          "description": "Когда лента агентов занимает основную часть Touch Bar.",
+          "enum": ["herdr", "always", "tap"],
+          "x-labels": {
+            "herdr": "Пока Herdr активен",
+            "always": "Всегда",
+            "tap": "По кнопке в Control Strip"
+          },
+          "default": "herdr"
+        },
+        "actions": {
+          "title": "Кнопки Herdr",
+          "description": "Как показывать кнопки Новая вкладка / Сплит / Палитра, пока Herdr активен.",
+          "enum": ["toggle", "always", "empty", "off"],
+          "x-labels": {
+            "toggle": "Переключатель (агенты / Herdr)",
+            "always": "Всегда рядом с агентами",
+            "empty": "Только когда агентов нет",
+            "off": "Выключены"
+          },
+          "default": "toggle"
+        },
+        "max_label": {
+          "title": "Макс. длина подписи",
+          "description": "Сколько символов помещается в подписи кнопки агента до многоточия.",
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 60,
+          "default": 22
+        },
+        "show_icons": {
+          "title": "Иконки агентов",
+          "description": "Показывать иконки программ и статусов на кнопках агентов.",
+          "type": "boolean",
+          "default": true
+        },
+        "hide_idle": {
+          "title": "Скрывать idle",
+          "description": "Не показывать простаивающих (idle) агентов на ленте.",
+          "type": "boolean",
+          "default": false
+        },
+        "max_buttons": {
+          "title": "Лимит кнопок",
+          "description": "Максимум кнопок агентов на ленте (0 — без ограничения).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50,
+          "default": 0
+        }
+      }
+    }
+  }
+}
