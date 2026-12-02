@@ -23,7 +23,18 @@ const DEFAULTS = {
 // и номер вкладки «2 · », который ставит auto-title.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\d+\s*·\s*/u, "").trim();
 
-const shorten = (s, max) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+const segmenter =
+  typeof Intl !== "undefined" && Intl.Segmenter
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : null;
+
+const graphemes = (s) => (segmenter ? [...segmenter.segment(s)].map((x) => x.segment) : [...s]);
+
+// Режем по графемам (или code points без Intl.Segmenter), чтобы не разрывать суррогатные пары эмодзи.
+const shorten = (s, max) => {
+  const chars = graphemes(s);
+  return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : s;
+};
 
 // Подпись кнопки должна быть короткой: имя панели, имя вкладки, если его дали вручную,
 // иначе заголовок агента; без них — пространство.
@@ -65,8 +76,15 @@ class TouchBar extends View {
     this.settings = { ...DEFAULTS };
     this.written = undefined;
     cx.spawn(async () => {
-      // Сначала состояние, чтобы хелпер сразу показал агентов.
-      await exec("sh", ["-c", 'mkdir -p "$1" && printf %s "$2" > "$3"', "sh", this.data, this.token, this.owner]);
+      // Сначала атомарно пишем owner и состояние, чтобы хелпер сразу показал агентов.
+      await exec("sh", [
+        "-c",
+        'mkdir -p "$1" && tmp="$3.$$" && printf %s "$2" > "$tmp" && mv -f "$tmp" "$3"',
+        "sh",
+        this.data,
+        this.token,
+        this.owner,
+      ]);
       this.settings = await this.readSettings();
       this.written = await readTextFile(this.state);
       await this.publish();

@@ -120,6 +120,8 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
   private var lastHerdrFront = false
   // Режим кнопок Herdr вместо списка агентов (в actions == "toggle").
   private var actionsMode = false
+  // Адрес агента, к которому сейчас привязаны кнопки быстрых ответов.
+  private var replyTargetAddress: String?
   // Адрес агента, для которого открыто меню по долгому нажатию.
   private var menuAddress: String?
   // Второе нажатие по «Закрыть» подтверждает завершение терминала агента.
@@ -144,15 +146,10 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     return box
   }()
   private lazy var replyBox: NSStackView = {
-    let yes = makeActionButton("Да", color: .systemGreen, action: #selector(tapYes))
-    let no = makeActionButton("Нет", color: .systemRed, action: #selector(tapNo))
-    let enter = makeActionButton("Enter", color: nil, action: #selector(tapEnter))
-    let divider = makeDivider()
-    let box = NSStackView(views: [yes, no, enter, divider])
+    let box = NSStackView()
     box.orientation = .horizontal
     box.spacing = 4
     box.alignment = .centerY
-    box.setCustomSpacing(8, after: enter)
     box.setContentHuggingPriority(.required, for: .horizontal)
     box.setContentCompressionResistancePriority(.required, for: .horizontal)
     box.isHidden = true
@@ -371,8 +368,39 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     }
   }
 
+  private func shortTargetName(_ label: String) -> String {
+    label.count > 12 ? String(label.prefix(11)) + "…" : label
+  }
+
+  private func updateReplyBox() {
+    clear(replyBox)
+    guard menuAddress == nil, let target = blockedTarget() else {
+      replyTargetAddress = nil
+      replyBox.isHidden = true
+      return
+    }
+    replyTargetAddress = target.address
+    let name = NSTextField(labelWithString: shortTargetName(target.label) + ":")
+    name.font = .systemFont(ofSize: 13, weight: .medium)
+    name.textColor = NSColor.white.withAlphaComponent(0.75)
+    name.setContentHuggingPriority(.required, for: .horizontal)
+    name.setContentCompressionResistancePriority(.required, for: .horizontal)
+    let yes = makeActionButton("Да", color: .systemGreen, action: #selector(tapYes))
+    let no = makeActionButton("Нет", color: .systemRed, action: #selector(tapNo))
+    let enter = makeActionButton("Enter", color: nil, action: #selector(tapEnter))
+    let divider = makeDivider()
+    replyBox.addArrangedSubview(name)
+    replyBox.addArrangedSubview(yes)
+    replyBox.addArrangedSubview(no)
+    replyBox.addArrangedSubview(enter)
+    replyBox.addArrangedSubview(divider)
+    replyBox.setCustomSpacing(6, after: name)
+    replyBox.setCustomSpacing(8, after: enter)
+    replyBox.isHidden = false
+  }
+
   private func rebuildButtons() {
-    replyBox.isHidden = menuAddress != nil || blockedTarget() == nil
+    updateReplyBox()
     updateActionsBox()
     clear(stack)
 
@@ -638,11 +666,13 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     doHerdr("app.palette", activate: true)
   }
 
-  // Быстрый ответ в терминал blocked-агента без переключения окна.
+  // Быстрый ответ в терминал blocked-агента без переключения окна:
+  // отправляем строго получателю, указанному в replyBox, и только пока он всё ещё blocked.
   private func sendKeys(_ keys: [String]) {
-    guard let target = blockedTarget() else { return }
+    guard let addr = replyTargetAddress,
+          agents.contains(where: { $0.address == addr && $0.status == "blocked" }) else { return }
     if show == "tap" { minimize() }
-    run(hcPath, ["keys", target.address] + keys)
+    run(hcPath, ["keys", addr] + keys)
   }
 
   @objc private func tapYes() { sendKeys(["y", "enter"]) }

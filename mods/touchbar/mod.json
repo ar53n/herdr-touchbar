@@ -1,6 +1,6 @@
 {
   "$schema": "./mod.schema.json",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "place": "none",
   "title": "Touch Bar",
   "settings": {
