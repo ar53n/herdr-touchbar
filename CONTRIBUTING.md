@@ -21,6 +21,7 @@ Herdr hot-reloads the mod whenever files under `~/.config/herdr-app/mods/touchba
 - **Guard side effects with `checking()`:** `init()` and `close()` must return immediately when `checking()` is true or `window()?.platform !== "macos"`.
 - **Guard private macOS Touch Bar APIs:** every `DFRFoundation` symbol and hidden `NSTouchBar` selector must stay behind `dlsym` / `responds(to:)` so future macOS updates degrade silently instead of crashing.
 - **No external dependencies:** plain JavaScript (Herdr runtime), AppKit/Swift (`swiftc`), and POSIX `/bin/sh`.
+- **Rebuild the prebuilt binary after Swift changes:** run `./mods/touchbar/helper/build.sh` so `mods/touchbar/bin/HerdrTouchBar` and `HerdrTouchBar.sha256` stay in sync with `TouchBar.swift`.
 - **Update docs when behavior changes:** keep [RECIPE.md](RECIPE.md) and [README.md](README.md) accurate (and update `preview.png` without exposing private project names or tickets).
 
 ## Checks before opening a PR
@@ -28,8 +29,10 @@ Herdr hot-reloads the mod whenever files under `~/.config/herdr-app/mods/touchba
 Run these locally:
 
 ```sh
+./mods/touchbar/helper/build.sh
 swiftc -typecheck mods/touchbar/helper/TouchBar.swift
 sh -n mods/touchbar/helper/start.sh
+sh -n mods/touchbar/helper/build.sh
 sh -n sync.sh
 python3 -m json.tool mods/touchbar/mod.json >/dev/null
 python3 -m json.tool mods/touchbar/mod.schema.json >/dev/null

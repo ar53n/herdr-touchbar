@@ -1,5 +1,6 @@
 // Touch Bar: Herdr agents on the MacBook Touch Bar. This mod draws nothing in Herdr's window
-// (it mounts as an empty floating block). It compiles and runs helper/TouchBar.swift and
+// (it mounts as an empty floating block). It installs and runs helper/TouchBar.swift (using the
+// prebuilt universal binary in bin/ when up to date, or compiling locally with swiftc) and
 // writes the live agent list to data/touchbar/state.json. The helper displays a Control Strip
 // button and main Touch Bar agent strip; tapping focuses an agent, long-pressing opens a menu.
 import { View, div } from "gpui-kit";

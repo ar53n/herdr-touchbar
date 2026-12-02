@@ -1,6 +1,6 @@
 # Touch Bar
 
-Live Herdr agents, one-tap quick replies, a long-press action menu, and contextual Herdr actions on the macOS MacBook Touch Bar. Built on [Herdr Desktop](https://herdr.dev/)'s mod API with a small native Swift helper that compiles on your machine automatically.
+Live Herdr agents, one-tap quick replies, a long-press action menu, and contextual Herdr actions on the macOS MacBook Touch Bar. Built on [Herdr Desktop](https://herdr.dev/)'s mod API with a small native Swift helper (prebuilt universal binary included — no Xcode required).
 
 ![Touch Bar](preview.png)
 
@@ -18,7 +18,7 @@ The agent follows [RECIPE.md](RECIPE.md) and adds the mod as an empty floating b
 { "id": "touchbar", "content": { "mod": "touchbar" }, "edge": "bottom", "align": "start" }
 ```
 
-Touch Bar runs only on macOS with a Touch Bar. It uses Xcode's Command Line Tools (`swiftc`) to build `HerdrTouchBar.app` into `~/.config/herdr-app/data/touchbar/` on first load (and rebuilds automatically when `TouchBar.swift` changes), runs `herdr-app do ...` and `hc keys ...` on taps, and makes no network requests. On Linux and Windows it does nothing.
+Touch Bar runs only on macOS 13+ with a Touch Bar. It ships a prebuilt universal (`arm64` + `x86_64`, ad-hoc signed) helper binary in `mods/touchbar/bin/HerdrTouchBar` alongside its `TouchBar.swift` source and SHA-256 digest, so **no Xcode or Command Line Tools are required** for normal installation. On load, `helper/start.sh` installs that binary into `~/.config/herdr-app/data/touchbar/HerdrTouchBar.app`; if you edit `TouchBar.swift` (or delete `bin/HerdrTouchBar` to build from source yourself), it falls back to compiling locally with `swiftc`. It runs `herdr-app do ...` and `hc keys ...` on taps and makes no network requests. On Linux and Windows it does nothing.
 
 <details>
 <summary>Install by hand</summary>
@@ -55,23 +55,26 @@ herdr-app check "$HOME/.config/herdr-app/mods/touchbar"
 
 ## Limits
 
-- **macOS with Touch Bar only** (and Xcode Command Line Tools installed for `swiftc`).
+- **macOS 13+ with Touch Bar only.** No Xcode tools are needed when installing via `git` / Herdr's agent. If you download the repo as a browser ZIP, macOS attaches `com.apple.quarantine` to the prebuilt binary; `start.sh` refuses quarantined binaries (never strips quarantine automatically) and falls back to local `swiftc` compilation (requires `xcode-select --install`), or install via `git clone`.
+- **Prebuilt binary trust:** `mods/touchbar/bin/HerdrTouchBar` is ad-hoc signed (not notarized with a paid Apple Developer ID). The full source is in `mods/touchbar/helper/TouchBar.swift` and can be rebuilt locally at any time with `./mods/touchbar/helper/build.sh` (or remove `bin/HerdrTouchBar` to have `start.sh` compile on load).
 - **Private Touch Bar APIs:** permanent Control Strip items and system-modal strips rely on `DFRFoundation` and hidden `NSTouchBar` selectors (the same approach used by Pock and MTMR). Every private symbol is guarded with `dlsym` / `responds(to:)` so future macOS changes degrade silently instead of crashing.
 - **No native App Region in Herdr:** Herdr's GPUI window does not implement `NSWindow.makeTouchBar()`, so collapsing the system-modal strip in `tap` mode falls back to a blank Touch Bar. Use `show: "herdr"` with `actions: "toggle"` or `"always"` for a Safari-like per-app Touch Bar.
 - **Polling interval:** the mod checks Herdr state twice a second (500ms) and writes atomically only on changes.
 
 ## Update
 
-Copy `mods/touchbar/` over `~/.config/herdr-app/mods/touchbar/`. Herdr reloads the mod and `helper/start.sh` automatically recompiles `HerdrTouchBar.app` whenever `TouchBar.swift` is newer than the compiled binary.
+Copy `mods/touchbar/` over `~/.config/herdr-app/mods/touchbar/` (or run `./sync.sh`). Herdr reloads the mod and `helper/start.sh` automatically updates `HerdrTouchBar.app` whenever the SHA-256 of `TouchBar.swift` changes.
 
 ## For developers
 
-`mods/touchbar/main.js` publishes atomic JSON snapshots to `~/.config/herdr-app/data/touchbar/state.json`; `mods/touchbar/helper/TouchBar.swift` watches that directory and drives the Touch Bar; `mods/touchbar/helper/start.sh` compiles, locks, and restarts the helper cleanly. [RECIPE.md](RECIPE.md) has the full specification and gotchas.
+`mods/touchbar/main.js` publishes atomic JSON snapshots to `~/.config/herdr-app/data/touchbar/state.json`; `mods/touchbar/helper/TouchBar.swift` watches that directory and drives the Touch Bar; `mods/touchbar/helper/start.sh` installs (or locally compiles), locks, and restarts the helper cleanly; `mods/touchbar/helper/build.sh` builds the universal prebuilt binary in `mods/touchbar/bin/`. [RECIPE.md](RECIPE.md) has the full specification and gotchas.
 
 ```sh
+./mods/touchbar/helper/build.sh   # rebuild universal bin/HerdrTouchBar after Swift edits
 ./sync.sh
 swiftc -typecheck mods/touchbar/helper/TouchBar.swift
 sh -n mods/touchbar/helper/start.sh
+sh -n mods/touchbar/helper/build.sh
 sh -n sync.sh
 herdr-app check "$HOME/.config/herdr-app/mods/touchbar"
 ```
