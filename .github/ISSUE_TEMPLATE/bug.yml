@@ -1,0 +1,36 @@
+name: Bug report
+description: Something isn't working on the Touch Bar
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe what went wrong and what you expected to see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "MacBookPro17,1 · macOS 15.x · Herdr 0.1.18"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Helper log / Herdr status (optional)
+      description: Output of `cat ~/.config/herdr-app/data/touchbar/helper.log` and `herdr-app status` (redact private project names).
+      render: shell

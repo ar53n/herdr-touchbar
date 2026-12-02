@@ -23,10 +23,10 @@ Touch Bar runs only on macOS with a Touch Bar. It uses Xcode's Command Line Tool
 <details>
 <summary>Install by hand</summary>
 
-Copy `mods/touchbar/` into `~/.config/herdr-app/mods/touchbar/`, then add the floating block above to your personal layout in `~/.config/herdr-app/layouts/` and verify with `herdr-app check`:
+From a clone of the repository, `./sync.sh` copies `mods/touchbar/` into Herdr's mods folder (preserving Herdr's generated `.d.ts` files). Then add the floating block above to your personal layout in `~/.config/herdr-app/layouts/` and verify with `herdr-app check`:
 
 ```sh
-cp -R mods/touchbar "$HOME/.config/herdr-app/mods/touchbar"
+./sync.sh
 herdr-app check "$HOME/.config/herdr-app/mods/touchbar"
 ```
 
@@ -70,7 +70,11 @@ Copy `mods/touchbar/` over `~/.config/herdr-app/mods/touchbar/`. Herdr reloads t
 `mods/touchbar/main.js` publishes atomic JSON snapshots to `~/.config/herdr-app/data/touchbar/state.json`; `mods/touchbar/helper/TouchBar.swift` watches that directory and drives the Touch Bar; `mods/touchbar/helper/start.sh` compiles, locks, and restarts the helper cleanly. [RECIPE.md](RECIPE.md) has the full specification and gotchas.
 
 ```sh
+./sync.sh
 swiftc -typecheck mods/touchbar/helper/TouchBar.swift
 sh -n mods/touchbar/helper/start.sh
+sh -n sync.sh
 herdr-app check "$HOME/.config/herdr-app/mods/touchbar"
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines, [SECURITY.md](SECURITY.md) for reporting vulnerabilities, and [LICENSE](LICENSE) (MIT).

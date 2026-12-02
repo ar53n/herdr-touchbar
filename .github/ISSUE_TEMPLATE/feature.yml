@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest a new Touch Bar feature or setting
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to add?
+      description: Describe the workflow or button/setting you'd like on the Touch Bar.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Why is this useful?
+      description: Any details, constraints, or examples from other Touch Bar apps.
