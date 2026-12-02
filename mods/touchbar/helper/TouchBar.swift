@@ -120,8 +120,6 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
   private var lastHerdrFront = false
   // Режим кнопок Herdr вместо списка агентов (в actions == "toggle").
   private var actionsMode = false
-  // Адрес агента, к которому сейчас привязаны кнопки быстрых ответов.
-  private var replyTargetAddress: String?
   // Адрес агента, для которого открыто меню по долгому нажатию.
   private var menuAddress: String?
   // Второе нажатие по «Закрыть» подтверждает завершение терминала агента.
@@ -375,19 +373,19 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
   private func updateReplyBox() {
     clear(replyBox)
     guard menuAddress == nil, let target = blockedTarget() else {
-      replyTargetAddress = nil
       replyBox.isHidden = true
       return
     }
-    replyTargetAddress = target.address
     let name = NSTextField(labelWithString: shortTargetName(target.label) + ":")
     name.font = .systemFont(ofSize: 13, weight: .medium)
     name.textColor = NSColor.white.withAlphaComponent(0.75)
     name.setContentHuggingPriority(.required, for: .horizontal)
     name.setContentCompressionResistancePriority(.required, for: .horizontal)
-    let yes = makeActionButton("Да", color: .systemGreen, action: #selector(tapYes))
-    let no = makeActionButton("Нет", color: .systemRed, action: #selector(tapNo))
-    let enter = makeActionButton("Enter", color: nil, action: #selector(tapEnter))
+    let id = NSUserInterfaceItemIdentifier(target.address)
+    let yes = makeActionButton("Да", color: .systemGreen, action: #selector(tapYes(_:)))
+    let no = makeActionButton("Нет", color: .systemRed, action: #selector(tapNo(_:)))
+    let enter = makeActionButton("Enter", color: nil, action: #selector(tapEnter(_:)))
+    for button in [yes, no, enter] { button.identifier = id }
     let divider = makeDivider()
     replyBox.addArrangedSubview(name)
     replyBox.addArrangedSubview(yes)
@@ -667,17 +665,17 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
   }
 
   // Быстрый ответ в терминал blocked-агента без переключения окна:
-  // отправляем строго получателю, указанному в replyBox, и только пока он всё ещё blocked.
-  private func sendKeys(_ keys: [String]) {
-    guard let addr = replyTargetAddress,
+  // отправляем строго тому агенту, к которому привязана сама нажатая кнопка, и только пока он blocked.
+  private func sendKeys(_ keys: [String], sender: NSButton) {
+    guard let addr = sender.identifier?.rawValue,
           agents.contains(where: { $0.address == addr && $0.status == "blocked" }) else { return }
     if show == "tap" { minimize() }
     run(hcPath, ["keys", addr] + keys)
   }
 
-  @objc private func tapYes() { sendKeys(["y", "enter"]) }
-  @objc private func tapNo() { sendKeys(["esc"]) }
-  @objc private func tapEnter() { sendKeys(["enter"]) }
+  @objc private func tapYes(_ sender: NSButton) { sendKeys(["y", "enter"], sender: sender) }
+  @objc private func tapNo(_ sender: NSButton) { sendKeys(["esc"], sender: sender) }
+  @objc private func tapEnter(_ sender: NSButton) { sendKeys(["enter"], sender: sender) }
 
   @objc private func appTerminated(_ note: Notification) {
     let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
