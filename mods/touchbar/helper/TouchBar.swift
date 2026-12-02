@@ -1,13 +1,12 @@
-// Хелпер мода touchbar: кнопка в Control Strip и панель агентов Herdr на Touch Bar.
-// Мод пишет состояние в JSON (атомарной заменой файла), хелпер следит за папкой и
-// перерисовывает кнопки. Нажатие на агента вызывает `herdr-app do agent.focus`,
-// долгое нажатие открывает короткое меню (закрепить, новая вкладка, закрыть),
-// быстрые ответы для blocked-агента отправляют клавиши через `hc keys`.
-// Постоянная кнопка в Control Strip работает только через приватные API
-// (DFRFoundation и скрытые методы NSTouchBar), как в MTMR и Pock.
+// Native helper for the Herdr Touch Bar mod: Control Strip status button and main Touch Bar
+// agent strip. The mod atomically writes state JSON; this helper watches the directory and
+// updates buttons. Tapping an agent runs `herdr-app do agent.focus`, long-pressing opens an
+// inline action menu (Pin, New Tab, Close), and quick replies for a blocked agent send keys
+// via `hc keys`. Permanent Control Strip items require private APIs (DFRFoundation and hidden
+// NSTouchBar selectors), the same mechanism used by MTMR and Pock.
 import AppKit
 
-// MARK: - Приватные API
+// MARK: - Private APIs
 
 private let dfr = dlopen("/System/Library/PrivateFrameworks/DFRFoundation.framework/DFRFoundation", RTLD_NOW)
 
@@ -29,7 +28,7 @@ private func callClass(_ cls: AnyClass, _ selector: String, _ a: Any? = nil, _ b
   if let b { _ = target.perform(sel, with: a, with: b) } else { _ = target.perform(sel, with: a) }
 }
 
-// MARK: - Состояние от мода
+// MARK: - Mod state
 
 private struct Agent: Decodable, Equatable {
   let address: String
@@ -40,12 +39,12 @@ private struct Agent: Decodable, Equatable {
   let space: String?
   let folder: String?
   let has_pane: Bool?
-  // Иконка программы (абсолютный путь к SVG) и нужно ли красить её цветом текста.
+  // Program SVG icon path and whether it should be tinted as a monochrome template.
   let icon: String?
   let tint: Bool?
 }
 
-// Иконки агентов, загруженные один раз.
+// Cached program icons loaded once per path/tint pair.
 private var iconCache: [String: NSImage] = [:]
 
 private func icon(for agent: Agent) -> NSImage? {
@@ -61,12 +60,12 @@ private func icon(for agent: Agent) -> NSImage? {
 
 private struct State: Decodable {
   let agents: [Agent]
-  // Когда лента занимает основную часть Touch Bar: "herdr" — пока Herdr активен,
-  // "always" — всегда, "tap" — только по кнопке в Control Strip.
+  // When the strip fills the main Touch Bar: "herdr" while Herdr is active,
+  // "always" across all apps, or "tap" only from the Control Strip button.
   let show: String?
-  // Как показывать кнопки действий Herdr: "toggle", "always", "empty", "off".
+  // How Herdr action buttons appear: "toggle", "always", "empty", or "off".
   let actions: String?
-  // Показывать ли иконки программ/статусов на кнопках агентов.
+  // Whether to display program icons / status symbols on agent buttons.
   let show_icons: Bool?
 }
 
@@ -74,10 +73,10 @@ private let stripId = NSTouchBarItem.Identifier("dev.herdr.touchbar.strip")
 private let agentsId = NSTouchBarItem.Identifier("dev.herdr.touchbar.agents")
 private let herdrBundle = "dev.herdr.app"
 
-// Порядок важности статусов, как в сайдбаре Herdr.
+// Status urgency order matching Herdr's sidebar.
 private let rank = ["blocked": 4, "done": 3, "working": 2, "idle": 1]
 
-// Пишет в stderr; start.sh направляет его в data/touchbar/helper.log.
+// Writes to stderr; start.sh redirects it to data/touchbar/helper.log.
 private func log(_ message: String) {
   FileHandle.standardError.write("\(Date()) \(message)\n".data(using: .utf8)!)
 }
@@ -106,7 +105,7 @@ private func sfSymbol(_ name: String, _ label: String) -> NSImage {
   NSImage(systemSymbolName: name, accessibilityDescription: label) ?? NSImage()
 }
 
-// MARK: - Приложение
+// MARK: - Application
 
 final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
   private let statePath: String
@@ -118,11 +117,11 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
   private var actionsSetting = "toggle"
   private var showIcons = true
   private var lastHerdrFront = false
-  // Режим кнопок Herdr вместо списка агентов (в actions == "toggle").
+  // Shows Herdr action buttons instead of the agent list (when actions == "toggle").
   private var actionsMode = false
-  // Адрес агента, для которого открыто меню по долгому нажатию.
+  // Address of the agent whose long-press menu is currently open.
   private var menuAddress: String?
-  // Второе нажатие по «Закрыть» подтверждает завершение терминала агента.
+  // Second tap on Close confirms terminating the agent's terminal.
   private var confirmClose = false
   private var watcher: DispatchSourceFileSystemObject?
   private var signals: [DispatchSourceSignal] = []
@@ -232,7 +231,7 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     }
   }
 
-  // Мод заменяет файл атомарно (rename), поэтому следим за папкой, а не за файлом.
+  // The mod replaces state.json atomically (rename), so watch the parent directory.
   private func watch() {
     let dir = (statePath as NSString).deletingLastPathComponent
     let fd = open(dir, O_EVTONLY)
@@ -250,7 +249,7 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     do {
       state = try JSONDecoder().decode(State.self, from: data)
     } catch {
-      log("не удалось прочитать \(statePath): \(error)")
+      log("failed to decode \(statePath): \(error)")
       return
     }
     let show = state.show ?? "herdr"
@@ -274,7 +273,7 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     rebuildButtons()
   }
 
-  // Показывает ленту в основной части Touch Bar или сворачивает её в кнопку Control Strip.
+  // Presents the main Touch Bar strip or minimizes it back to the Control Strip button.
   private func applyShow() {
     showCloseBox?(show == "tap")
     switch show {
@@ -304,8 +303,8 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     callClass(NSTouchBar.self, "minimizeSystemModalTouchBar:", bar)
   }
 
-  // Кнопка в Control Strip. Если кто-то ждёт ответа или закончил, число таких агентов
-  // на цветной кнопке; иначе (все работают или простаивают) — общее число агентов.
+  // Control Strip button: shows urgent count (blocked or done) with matching color,
+  // otherwise total agent count in neutral style.
   private func updateStrip() {
     let top = agents.max { (rank[$0.status] ?? 0) < (rank[$1.status] ?? 0) }
     let urgent = top.map { t in agents.filter { $0.status == t.status }.count } ?? 0
@@ -324,23 +323,23 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
 
   private func addHerdrActionButtons(to target: NSStackView, compact: Bool) {
     target.addArrangedSubview(makeActionButton(
-      compact ? "" : "Новая вкладка",
-      image: sfSymbol("plus.rectangle.on.rectangle", "Новая вкладка"),
+      compact ? "" : "New Tab",
+      image: sfSymbol("plus.rectangle.on.rectangle", "New Tab"),
       action: #selector(tapNewTab)
     ))
     target.addArrangedSubview(makeActionButton(
-      compact ? "" : "Сплит",
-      image: sfSymbol("rectangle.split.2x1", "Сплит"),
+      compact ? "" : "Split",
+      image: sfSymbol("rectangle.split.2x1", "Split"),
       action: #selector(tapSplit)
     ))
     target.addArrangedSubview(makeActionButton(
-      compact ? "" : "Палитра",
-      image: sfSymbol("command", "Палитра команд"),
+      compact ? "" : "Palette",
+      image: sfSymbol("command", "Command Palette"),
       action: #selector(tapPalette)
     ))
   }
 
-  // Боковая панель действий Herdr справа от прокручиваемого списка агентов.
+  // Right-side Herdr actions box next to the scrollable agent list.
   private func updateActionsBox() {
     clear(actionsBox)
     guard menuAddress == nil, herdrFront, !agents.isEmpty, !actionsMode else {
@@ -350,7 +349,7 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     switch actionsSetting {
     case "toggle":
       let divider = makeDivider()
-      let toggle = makeActionButton("", image: sfSymbol("square.grid.2x2", "Действия Herdr"), action: #selector(tapToggleActions))
+      let toggle = makeActionButton("", image: sfSymbol("square.grid.2x2", "Herdr Actions"), action: #selector(tapToggleActions))
       actionsBox.addArrangedSubview(divider)
       actionsBox.addArrangedSubview(toggle)
       actionsBox.setCustomSpacing(8, after: divider)
@@ -382,8 +381,8 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     name.setContentHuggingPriority(.required, for: .horizontal)
     name.setContentCompressionResistancePriority(.required, for: .horizontal)
     let id = NSUserInterfaceItemIdentifier(target.address)
-    let yes = makeActionButton("Да", color: .systemGreen, action: #selector(tapYes(_:)))
-    let no = makeActionButton("Нет", color: .systemRed, action: #selector(tapNo(_:)))
+    let yes = makeActionButton("Yes", color: .systemGreen, action: #selector(tapYes(_:)))
+    let no = makeActionButton("No", color: .systemRed, action: #selector(tapNo(_:)))
     let enter = makeActionButton("Enter", color: nil, action: #selector(tapEnter(_:)))
     for button in [yes, no, enter] { button.identifier = id }
     let divider = makeDivider()
@@ -402,31 +401,30 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     updateActionsBox()
     clear(stack)
 
-    // Короткое меню действий для агента (по долгому нажатию).
+    // Inline action menu for an agent opened via long press.
     if let addr = menuAddress, let agent = agents.first(where: { $0.address == addr }) {
       rebuildMenu(for: agent)
       return
     }
 
-    // Пока Herdr в фокусе и агентов нет — контекстные кнопки вместо пустой ленты
-    // (если кнопки Herdr не выключены в настройках).
+    // Show contextual Herdr actions when no agents are listed and Herdr is frontmost.
     if agents.isEmpty {
       if herdrFront, actionsSetting != "off" {
         addHerdrActionButtons(to: stack, compact: false)
       } else {
-        let empty = NSTextField(labelWithString: "Нет агентов")
+        let empty = NSTextField(labelWithString: "No agents")
         empty.textColor = .secondaryLabelColor
         stack.addArrangedSubview(empty)
       }
       return
     }
 
-    // Свёрнутый режим агентов (actions == "toggle"): кнопки Herdr + возврат к агентам.
+    // Toggled Herdr actions mode (actions == "toggle"): Herdr actions + return to agents.
     if actionsMode {
       let urgent = urgentAgent()
       let back = makeActionButton(
-        "Агенты (\(agents.count))",
-        image: sfSymbol("sparkles", "Агенты"),
+        "Agents (\(agents.count))",
+        image: sfSymbol("sparkles", "Agents"),
         color: urgent.flatMap { color(for: $0.status) },
         action: #selector(tapToggleActions)
       )
@@ -459,7 +457,7 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
   }
 
   private func rebuildMenu(for agent: Agent) {
-    let back = makeActionButton("", image: sfSymbol("chevron.left", "Назад"), action: #selector(tapMenuBack))
+    let back = makeActionButton("", image: sfSymbol("chevron.left", "Back"), action: #selector(tapMenuBack))
     let title = NSTextField(labelWithString: agent.label)
     title.textColor = .secondaryLabelColor
     title.setContentHuggingPriority(.required, for: .horizontal)
@@ -467,18 +465,18 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
 
     let pinned = agent.pinned == true
     let pin = makeActionButton(
-      pinned ? "Открепить" : "Закрепить",
-      image: sfSymbol(pinned ? "pin.slash" : "pin", pinned ? "Открепить" : "Закрепить"),
+      pinned ? "Unpin" : "Pin",
+      image: sfSymbol(pinned ? "pin.slash" : "pin", pinned ? "Unpin" : "Pin"),
       action: #selector(tapMenuPin)
     )
     let newTab = makeActionButton(
-      "В новой вкладке",
-      image: sfSymbol("plus.rectangle.on.rectangle", "Открыть в новой вкладке"),
+      "New Tab",
+      image: sfSymbol("plus.rectangle.on.rectangle", "Open in New Tab"),
       action: #selector(tapMenuNewTab)
     )
     let close = makeActionButton(
-      confirmClose ? "Точно закрыть?" : "Закрыть",
-      image: sfSymbol(confirmClose ? "trash" : "xmark.circle", "Закрыть"),
+      confirmClose ? "Confirm Close?" : "Close",
+      image: sfSymbol(confirmClose ? "trash" : "xmark.circle", "Close"),
       color: .systemRed,
       action: #selector(tapMenuClose)
     )
@@ -519,13 +517,13 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     return item
   }
 
-  // Самый срочный агент: первый blocked, иначе первый done.
-  // Ищем явно по статусу, так как закреплённые агенты стоят впереди.
+  // Most urgent agent: first blocked, else first done.
+  // Searched explicitly by status because pinned agents sort ahead of others.
   private func urgentAgent() -> Agent? {
     agents.first { $0.status == "blocked" } ?? agents.first { $0.status == "done" }
   }
 
-  // Целевой агент для быстрых ответов: активный, если он ждёт ответа, иначе первый blocked.
+  // Target agent for quick replies: focused agent if blocked, otherwise first blocked.
   private func blockedTarget() -> Agent? {
     agents.first { $0.status == "blocked" && $0.focused == true }
       ?? agents.first { $0.status == "blocked" }
@@ -546,8 +544,8 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     callClass(NSTouchBar.self, "presentSystemModalTouchBar:systemTrayItemIdentifier:", bar, stripId)
   }
 
-  // Нажатие на кнопку в Control Strip: в режиме "tap" открывает ленту, в остальных режимах
-  // возвращает ленту из свёрнутого состояния и фокусирует самого срочного агента (blocked, затем done).
+  // Control Strip tap: opens the strip in "tap" mode; otherwise exits actions mode,
+  // ensures the strip is presented, and jumps to the most urgent agent (blocked, then done).
   @objc private func tapStrip() {
     if actionsMode {
       actionsMode = false
@@ -574,7 +572,7 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     do {
       try process.run()
     } catch {
-      log("не удалось запустить \(executable): \(error)")
+      log("failed to run \(executable): \(error)")
     }
   }
 
@@ -597,7 +595,7 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
 
   @objc private func tapAgent(_ sender: NSButton) {
     guard menuAddress == nil, agents.indices.contains(sender.tag) else { return }
-    // В режиме "tap" лента сворачивается после выбора, в остальных остаётся на месте.
+    // In "tap" mode collapse the strip after picking an agent; otherwise keep it open.
     if show == "tap" { minimize() }
     focusAgent(agents[sender.tag].address)
   }
@@ -624,10 +622,10 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
   @objc private func tapMenuNewTab() {
     guard let agent = menuAgent() else { closeMenu(); return }
     if agent.has_pane == false {
-      // Саб-агент без своей панели: выносим его в отдельную вкладку.
+      // Pane-less pinned sub-agent: promote it into its own tab.
       doHerdr("terminal.keep", ["terminal": agent.address, "place": "tab"], activate: true)
     } else {
-      // Обычный агент: открываем новую вкладку в его пространстве и папке.
+      // Regular agent: open a new tab in its space and working directory.
       var payload: [String: Any] = [:]
       if let space = agent.space, !space.isEmpty { payload["space"] = space }
       if let folder = agent.folder, !folder.isEmpty { payload["folder"] = folder }
@@ -648,7 +646,7 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     closeMenu()
   }
 
-  // Контекстные кнопки Herdr, когда агентов нет и Herdr в фокусе.
+  // Contextual Herdr actions when Herdr is focused.
   @objc private func tapNewTab() {
     if show == "tap" { minimize() }
     doHerdr("tab.new", activate: true)
@@ -664,8 +662,8 @@ final class Helper: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     doHerdr("app.palette", activate: true)
   }
 
-  // Быстрый ответ в терминал blocked-агента без переключения окна:
-  // отправляем строго тому агенту, к которому привязана сама нажатая кнопка, и только пока он blocked.
+  // Quick reply to a blocked agent's terminal without switching windows:
+  // sends strictly to the address bound to the pressed button, and only while still blocked.
   private func sendKeys(_ keys: [String], sender: NSButton) {
     guard let addr = sender.identifier?.rawValue,
           agents.contains(where: { $0.address == addr && $0.status == "blocked" }) else { return }

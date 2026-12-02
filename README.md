@@ -36,9 +36,9 @@ herdr-app check "$HOME/.config/herdr-app/mods/touchbar"
 
 - **Agents strip:** each running agent appears with its program SVG icon and status color — red (`blocked`), green (`done`), blue (`working`), or dark (`idle`). The currently focused agent is bold; pinned agents stay first in stable order so buttons don't jump as statuses change; unpinned agents sort by urgency (`blocked > done > working > idle`). Tap any agent to focus it and bring Herdr to the front.
 - **Control Strip button:** always present in the right-hand Control Strip while Herdr runs, showing the urgent agent count (red for `blocked`, green for `done`) or total agent count. Tapping it in `herdr` or `always` mode returns the strip and jumps straight to the first `blocked`, else first `done` agent; in `tap` mode it opens the strip.
-- **Quick replies for `blocked` agents:** when an agent waits for confirmation, its short name plus **Да** (`y` + `Enter`), **Нет** (`Esc`), and **Enter** (`Enter`) appear pinned on the left. Tapping sends keystrokes straight to that agent via `hc keys` without switching windows, and only while that exact agent is still `blocked`.
-- **Long-press agent menu:** hold any agent button (~0.45s) to open an inline menu with **Закрепить / Открепить** (`terminal.pin`), **В новой вкладке** (`tab.new` in its space/folder, or `terminal.keep` for a pane-less pinned sub-agent), and **Закрыть** (two-tap confirmation before `terminal.kill`).
-- **Herdr actions:** while Herdr is focused, tap the right-side `⊞` button (or have no agents shown) for **Новая вкладка**, **Сплит**, and **Палитра**.
+- **Quick replies for `blocked` agents:** when an agent waits for confirmation, its short name plus **Yes** (`y` + `Enter`), **No** (`Esc`), and **Enter** (`Enter`) appear pinned on the left. Tapping sends keystrokes straight to that agent via `hc keys` without switching windows, and only while that exact agent is still `blocked`.
+- **Long-press agent menu:** hold any agent button (~0.45s) to open an inline menu with **Pin / Unpin** (`terminal.pin`), **New Tab** (`tab.new` in its space/folder, or `terminal.keep` for a pane-less pinned sub-agent), and **Close** (two-tap confirmation before `terminal.kill`).
+- **Herdr actions:** while Herdr is focused, tap the right-side `⊞` button (or have no agents shown) for **New Tab**, **Split**, and **Palette**.
 
 ## Settings
 
@@ -59,7 +59,6 @@ herdr-app check "$HOME/.config/herdr-app/mods/touchbar"
 - **Private Touch Bar APIs:** permanent Control Strip items and system-modal strips rely on `DFRFoundation` and hidden `NSTouchBar` selectors (the same approach used by Pock and MTMR). Every private symbol is guarded with `dlsym` / `responds(to:)` so future macOS changes degrade silently instead of crashing.
 - **No native App Region in Herdr:** Herdr's GPUI window does not implement `NSWindow.makeTouchBar()`, so collapsing the system-modal strip in `tap` mode falls back to a blank Touch Bar. Use `show: "herdr"` with `actions: "toggle"` or `"always"` for a Safari-like per-app Touch Bar.
 - **Polling interval:** the mod checks Herdr state twice a second (500ms) and writes atomically only on changes.
-- **UI language:** button labels and schema descriptions in this build are in Russian; `RECIPE.md` can be rebuilt in any language.
 
 ## Update
 

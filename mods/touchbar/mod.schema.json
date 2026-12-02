@@ -1,76 +1,76 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Touch Bar mod.json",
-  "description": "Настройки мода Touch Bar для Herdr.",
+  "description": "Settings for the Herdr Touch Bar mod.",
   "type": "object",
   "properties": {
     "$schema": {
       "type": "string",
-      "description": "Схема этого файла для редакторов и Mod Settings."
+      "description": "JSON Schema for editors and Mod Settings."
     },
     "version": {
       "type": "string",
-      "description": "Версия мода."
+      "description": "Mod version."
     },
     "title": {
       "type": "string",
-      "description": "Название мода в Herdr."
+      "description": "Mod display name in Herdr."
     },
     "place": {
       "enum": ["left", "right", "top", "bottom", "none"],
-      "description": "Позиция мода в окне. \"none\" — только через layout."
+      "description": "Default dock position. \"none\": only where a layout places it."
     },
     "settings": {
       "type": "object",
-      "description": "Настройки ленты Touch Bar. Неуказанные поля берут значения по умолчанию.",
+      "description": "Touch Bar strip settings. Omitted fields use their defaults.",
       "additionalProperties": false,
       "properties": {
         "show": {
-          "title": "Показ ленты",
-          "description": "Когда лента агентов занимает основную часть Touch Bar.",
+          "title": "Strip visibility",
+          "description": "When the agent strip occupies the main Touch Bar area.",
           "enum": ["herdr", "always", "tap"],
           "x-labels": {
-            "herdr": "Пока Herdr активен",
-            "always": "Всегда",
-            "tap": "По кнопке в Control Strip"
+            "herdr": "While Herdr is active",
+            "always": "Always",
+            "tap": "From Control Strip only"
           },
           "default": "herdr"
         },
         "actions": {
-          "title": "Кнопки Herdr",
-          "description": "Как показывать кнопки Новая вкладка / Сплит / Палитра, пока Herdr активен.",
+          "title": "Herdr actions",
+          "description": "How New Tab / Split / Palette buttons appear while Herdr is active.",
           "enum": ["toggle", "always", "empty", "off"],
           "x-labels": {
-            "toggle": "Переключатель (агенты / Herdr)",
-            "always": "Всегда рядом с агентами",
-            "empty": "Только когда агентов нет",
-            "off": "Выключены"
+            "toggle": "Toggle button (Agents / Herdr)",
+            "always": "Always beside agents",
+            "empty": "Only when no agents",
+            "off": "Off"
           },
           "default": "toggle"
         },
         "max_label": {
-          "title": "Макс. длина подписи",
-          "description": "Сколько символов помещается в подписи кнопки агента до многоточия.",
+          "title": "Max label length",
+          "description": "Maximum characters in an agent button label before ellipsis.",
           "type": "integer",
           "minimum": 4,
           "maximum": 60,
           "default": 22
         },
         "show_icons": {
-          "title": "Иконки агентов",
-          "description": "Показывать иконки программ и статусов на кнопках агентов.",
+          "title": "Agent icons",
+          "description": "Show program icons and status symbols on agent buttons.",
           "type": "boolean",
           "default": true
         },
         "hide_idle": {
-          "title": "Скрывать idle",
-          "description": "Не показывать простаивающих (idle) агентов на ленте.",
+          "title": "Hide idle agents",
+          "description": "Omit idle agents from the Touch Bar strip.",
           "type": "boolean",
           "default": false
         },
         "max_buttons": {
-          "title": "Лимит кнопок",
-          "description": "Максимум кнопок агентов на ленте (0 — без ограничения).",
+          "title": "Button limit",
+          "description": "Maximum number of agent buttons shown (0 = unlimited).",
           "type": "integer",
           "minimum": 0,
           "maximum": 50,

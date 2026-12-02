@@ -1,7 +1,7 @@
-// Touch Bar: агенты Herdr на Touch Bar MacBook. Мод ничего не рисует в окне (в layout он
-// пустой плавающий блок). Он собирает и запускает нативный хелпер helper/TouchBar.swift
-// и пишет ему список агентов в data/touchbar/state.json. Хелпер показывает кнопку в
-// Control Strip и ленту агентов; нажатие на агента открывает его, долгое нажатие — меню.
+// Touch Bar: Herdr agents on the MacBook Touch Bar. This mod draws nothing in Herdr's window
+// (it mounts as an empty floating block). It compiles and runs helper/TouchBar.swift and
+// writes the live agent list to data/touchbar/state.json. The helper displays a Control Strip
+// button and main Touch Bar agent strip; tapping focuses an agent, long-pressing opens a menu.
 import { View, div } from "gpui-kit";
 import { agents, appHome, checking, exec, panes, readTextFile, spaces, terminals, window, writeTextFile } from "herdr";
 
@@ -19,8 +19,7 @@ const DEFAULTS = {
   max_buttons: 0,
 };
 
-// Убирает то, что агент ставит перед заголовком: значок статуса или спиннер (как в моде agents),
-// и номер вкладки «2 · », который ставит auto-title.
+// Strip leading status/spinner glyphs and "N · " tab prefixes (e.g. from auto-title).
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\d+\s*·\s*/u, "").trim();
 
 const segmenter =
@@ -30,21 +29,20 @@ const segmenter =
 
 const graphemes = (s) => (segmenter ? [...segmenter.segment(s)].map((x) => x.segment) : [...s]);
 
-// Режем по графемам (или code points без Intl.Segmenter), чтобы не разрывать суррогатные пары эмодзи.
+// Truncate by grapheme clusters (or code points without Intl.Segmenter) so emoji surrogates never split.
 const shorten = (s, max) => {
   const chars = graphemes(s);
   return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : s;
 };
 
-// Подпись кнопки должна быть короткой: имя панели, имя вкладки, если его дали вручную,
-// иначе заголовок агента; без них — пространство.
+// Keep button labels short: pane name, else manual tab name, else agent title; fallback to space.
 function label(agent, tabs, maxLabel) {
   const tab = tabs.get(agent.tab);
   const detail = clean(agent.pane_name || (tab?.named ? tab.name : agent.title));
   return shorten(detail || agent.space_name || agent.program?.name || agent.address, maxLabel);
 }
 
-// Одинаковые подписи различаем номером вкладки.
+// Disambiguate colliding labels with their tab number.
 function distinct(list) {
   const count = {};
   for (const x of list) count[x.label] = (count[x.label] ?? 0) + 1;
@@ -71,12 +69,12 @@ class TouchBar extends View {
     this.data = `${appHome()}/data/touchbar`;
     this.state = `${this.data}/state.json`;
     this.owner = `${this.data}/owner`;
-    // Метка этой копии: хелпер запускает и останавливает только копия, чья метка в owner.
+    // Instance token: only the copy whose token is in `owner` launches or stops the helper.
     this.token = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     this.settings = { ...DEFAULTS };
     this.written = undefined;
     cx.spawn(async () => {
-      // Сначала атомарно пишем owner и состояние, чтобы хелпер сразу показал агентов.
+      // Atomically claim ownership and publish initial state before starting the helper.
       await exec("sh", [
         "-c",
         'mkdir -p "$1" && tmp="$3.$$" && printf %s "$2" > "$tmp" && mv -f "$tmp" "$3"',
@@ -100,8 +98,7 @@ class TouchBar extends View {
     });
   }
 
-  // Агенты без саб-агентов (за них говорит родитель, если саб-агент не закреплён):
-  // закреплённые первыми в стабильном порядке, остальные по срочности.
+  // Agents excluding unpinned sub-agents: pinned first in stable order, then by urgency.
   snapshot() {
     const { show, actions, max_label, show_icons, hide_idle, max_buttons } = this.settings;
     const subAgents = new Set(terminals().filter((t) => t?.parent).map((t) => t.address));
@@ -113,7 +110,7 @@ class TouchBar extends View {
       .sort((x, y) => {
         const pin = Number(!!y.a.pinned) - Number(!!x.a.pinned);
         if (pin !== 0) return pin;
-        // Закреплённые сохраняют свой порядок, чтобы кнопки не прыгали при смене статуса.
+        // Keep pinned agents in stable order so buttons don't jump as statuses change.
         if (x.a.pinned) return x.i - y.i;
         return (RANK[y.a.status] ?? 0) - (RANK[x.a.status] ?? 0) || x.i - y.i;
       });
@@ -139,8 +136,8 @@ class TouchBar extends View {
     return JSON.stringify({ show, actions, show_icons, agents: list });
   }
 
-  // Настройки в mod.json (редактируются вручную или через Mod Settings).
-  // Сохранение mod.json перезагружает мод, поэтому читать их один раз в init достаточно.
+  // Settings from mod.json (edited by hand or via Mod Settings).
+  // Saving mod.json reloads the mod, so reading once in init is sufficient.
   async readSettings() {
     try {
       const raw = JSON.parse(await readTextFile(`${appHome()}/mods/touchbar/mod.json`))?.settings ?? {};
@@ -176,15 +173,15 @@ class TouchBar extends View {
       await writeTextFile(this.state, text, this.written);
       this.written = text;
     } catch {
-      // Файл изменили снаружи: перечитываем, запишем на следующем шаге.
+      // External modification: re-read and publish on the next tick.
       this.written = await readTextFile(this.state);
     } finally {
       this.writing = false;
     }
   }
 
-  // Стирает owner (сборка, если идёт, тогда не запустит хелпер) и останавливает хелпер,
-  // но только если owner ещё наш: новая копия мода уже могла записать свою метку.
+  // Clear owner (preventing an in-flight build from launching) and stop the helper,
+  // but only if owner still belongs to this copy.
   async close() {
     if (checking() || window()?.platform !== "macos") return;
     await exec("sh", [

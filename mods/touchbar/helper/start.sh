@@ -1,8 +1,8 @@
 #!/bin/sh
-# Собирает HerdrTouchBar.app (если исходник новее) и перезапускает его.
-# $1 исходник TouchBar.swift, $2 папка данных мода, $3 файл состояния, $4 метка копии мода.
-# Хелпер запускается, только если в файле owner всё ещё метка этой копии: копия, закрытая
-# во время сборки, стирает его, и тогда хелпер не останется без хозяина.
+# Compiles HerdrTouchBar.app (when source is newer) and restarts it cleanly.
+# $1 TouchBar.swift path, $2 mod data dir, $3 state file path, $4 mod instance token.
+# The helper is launched only while `owner` still holds this instance's token, so a copy
+# closed mid-build never leaves an orphaned helper behind.
 src="$1"
 data="$2"
 state="$3"
@@ -21,11 +21,11 @@ is_owner() {
 }
 
 if [ ! -x "$herdr" ]; then
-  echo "herdr-app не найден: нажатия на агентов не будут работать" >&2
+  echo "herdr-app not found: tapping agents will not work" >&2
   status=1
 fi
 if [ ! -x "$hc" ]; then
-  echo "hc не найден: быстрые ответы не будут работать" >&2
+  echo "hc not found: quick replies will not work" >&2
   status=1
 fi
 
@@ -50,15 +50,15 @@ PLIST
     codesign -s - -f "$app" >/dev/null 2>&1 || true
   else
     rm -f "$bin.tmp"
-    # Сборка упала: запускаем прежний бинарник, если он есть.
+    # Build failed: fall back to the previous binary if available.
     [ -x "$bin" ] || exit 1
-    echo "сборка не удалась, запущен прежний хелпер" >&2
+    echo "build failed; running previous helper binary" >&2
     status=1
   fi
 fi
 
-# Синхронизируем остановку и запуск общим lock-каталогом, чтобы параллельные start.sh
-# не убивали и не запускали хелпер поверх друг друга.
+# Serialize stop and launch with an atomic lock directory so concurrent start.sh runs
+# never kill or launch helpers over each other.
 locked=0
 cleanup() {
   [ "$locked" -eq 1 ] && rm -rf "$lock"
@@ -77,7 +77,7 @@ while ! mkdir "$lock" 2>/dev/null; do
     rm -rf "$lock"
     continue
   fi
-  [ "$tries" -lt 60 ] || { echo "не удалось дождаться lock для запуска хелпера" >&2; exit 1; }
+  [ "$tries" -lt 60 ] || { echo "timed out waiting for helper lock" >&2; exit 1; }
   sleep 0.1
   tries=$((tries + 1))
 done
@@ -86,8 +86,8 @@ printf %s "$$" >"$lock/pid"
 
 is_owner || exit "$status"
 
-# Ждём выхода старого хелпера: иначе при выходе он снимет кнопку Control Strip у нового.
-# На каждом шаге перепроверяем owner, чтобы не убить хелпер новой копии и не запуститься после close().
+# Wait for the old helper to exit; otherwise its quit() removes the new helper's Control Strip item.
+# Re-check owner on every step so we never kill a newer copy's helper or launch after close().
 pkill -f "$bin" 2>/dev/null || true
 i=0
 while pgrep -f "$bin" >/dev/null && [ "$i" -lt 30 ]; do
@@ -112,7 +112,7 @@ if ! open -g -n --stdout "$log" --stderr "$log" "$app" --args "$state" "$herdr" 
   status=1
 fi
 
-# Если мод закрылся или сменил хозяина во время open, сразу останавливаем запущенную копию.
+# If the mod closed or changed owner during `open`, stop the just-launched copy immediately.
 if ! is_owner; then
   pkill -f "$bin" 2>/dev/null || true
 fi
