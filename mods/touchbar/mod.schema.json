@@ -29,6 +29,7 @@
           "title": "Strip visibility",
           "description": "When the agent strip occupies the main Touch Bar area.",
           "enum": ["herdr", "always", "tap"],
+          "x-control": "select",
           "x-labels": {
             "herdr": "While Herdr is active",
             "always": "Always",
@@ -40,6 +41,7 @@
           "title": "Herdr actions",
           "description": "How New Tab / Split / Palette buttons appear while Herdr is active.",
           "enum": ["toggle", "always", "empty", "off"],
+          "x-control": "select",
           "x-labels": {
             "toggle": "Toggle button (Agents / Herdr)",
             "always": "Always beside agents",
