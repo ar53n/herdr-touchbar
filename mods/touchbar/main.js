@@ -66,7 +66,34 @@ function boolSetting(raw, name, fallback) {
 
 class TouchBar extends View {
   init(_props, cx) {
-    if (checking() || window()?.platform !== "macos") return;
+    if (checking()) return;
+    this.born = Date.now();
+    // On app start mods are created before the OS window, so window() is still null here.
+    // Wait for it instead of giving up: otherwise the helper starts only after a mod reload.
+    if (!this.tryStart(cx)) {
+      this.waiting = cx.timer.every(CHECK_MS, (tick) => {
+        if (this.tryStart(tick)) this.waiting?.cancel();
+      });
+    }
+  }
+
+  // Starts once the platform is known. True when nothing is left to wait for.
+  tryStart(cx) {
+    if (this.started) return true;
+    const platform = window()?.platform;
+    if (!platform) return false;
+    this.started = true;
+    if (platform !== "macos") return true;
+    this.start(cx);
+    return true;
+  }
+
+  // Appends a line to data/touchbar/mod.log: console output of mods is not visible anywhere.
+  log(line) {
+    return exec("sh", ["-c", 'printf "%s %s\\n" "$(date "+%F %T")" "$2" >> "$1"', "sh", `${this.data}/mod.log`, line]);
+  }
+
+  start(cx) {
     this.data = `${appHome()}/data/touchbar`;
     this.state = `${this.data}/state.json`;
     this.owner = `${this.data}/owner`;
@@ -92,7 +119,10 @@ class TouchBar extends View {
         [`${appHome()}/mods/touchbar/helper/start.sh`, `${appHome()}/mods/touchbar/helper/TouchBar.swift`, this.data, this.state, this.token],
         { timeout: 180000 },
       );
-      if (r.code !== 0) console.warn(`touchbar: helper: ${r.stderr || r.stdout}`);
+      const waited = Math.round((Date.now() - this.born) / 1000);
+      const said = (r.stderr || r.stdout || "").trim().replace(/\s+/g, " ");
+      await this.log(`helper start: exit ${r.code}, window waited ${waited}s${said ? `: ${said}` : ""}`);
+      if (r.code !== 0) console.warn(`touchbar: helper: ${said}`);
     });
     cx.timer.every(CHECK_MS, () => {
       this.publish();
@@ -184,7 +214,7 @@ class TouchBar extends View {
   // Clear owner (preventing an in-flight build from launching) and stop the helper,
   // but only if owner still belongs to this copy.
   async close() {
-    if (checking() || window()?.platform !== "macos") return;
+    if (!this.token) return;
     await exec("sh", [
       "-c",
       '[ "$(cat "$1" 2>/dev/null)" = "$2" ] || exit 0; rm -f "$1"; pkill -f "$3"',

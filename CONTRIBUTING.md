@@ -39,4 +39,4 @@ python3 -m json.tool mods/touchbar/mod.schema.json >/dev/null
 herdr-app check "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/touchbar"
 ```
 
-Verify on a real Touch Bar that a single `HerdrTouchBar` process is running, `~/.config/herdr-app/data/touchbar/helper.log` has no unexpected errors, and `herdr-app status` reports `"errors": []`.
+Verify on a real Touch Bar that a single `HerdrTouchBar` process is running, `~/.config/herdr-app/data/touchbar/helper.log` has no unexpected errors, the last line of `data/touchbar/mod.log` says `exit 0`, and `herdr-app status` reports `"errors": []`.
